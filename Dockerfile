@@ -1,17 +1,26 @@
-FROM nginx:1.25-alpine
+# syntax=docker/dockerfile:1
 
-# Copy nginx configuration if you have custom config
-# COPY nginx.conf /etc/nginx/nginx.conf
+# Current stable nginx line (1.30.x on Alpine 3.24 at the time of writing).
+# Dependabot bumps this; pin by digest for fully reproducible builds:
+#   FROM nginx:1.30-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+FROM nginx:1.30-alpine
 
-# Copy static files
-COPY . /usr/share/nginx/html
+# Site server config, replacing the stock default.conf
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Set proper permissions
-RUN chown -R nginx:nginx /usr/share/nginx/html && \
-    chmod -R 755 /usr/share/nginx/html
+# Only ship what the site serves. COPY preserves source modes, so no
+# chown/chmod layer is needed: nginx only needs read access to these files.
+COPY index.html /usr/share/nginx/html/index.html
+COPY css/       /usr/share/nginx/html/css/
+COPY assets/    /usr/share/nginx/html/assets/
 
-# Expose port 80
+# Served as /Resume.pdf; the page's download button links to the S3 copy,
+# which is the canonical one.
+COPY Resume.pdf /usr/share/nginx/html/Resume.pdf
+
+# Fail the build on a broken config instead of at container start
+RUN nginx -t
+
 EXPOSE 80
 
-# Start nginx
-CMD ["nginx", "-g", "daemon off;"]
+# CMD and STOPSIGNAL are inherited from the official nginx image

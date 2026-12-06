@@ -1,0 +1,41 @@
+# Git
+.git
+.gitignore
+
+# GitHub Actions
+.github
+
+# Terraform
+*.tf
+*.tfvars
+*.tfstate
+*.tfstate.backup
+.terraform
+.terraform.lock.hcl
+
+# Documentation
+README.md
+*.md
+
+# Resume sources - never publish the editable Word file
+*.docx
+*.doc
+*.odt
+
+# CI config
+.travis.yml
+
+# IDE
+.vscode
+.idea
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp

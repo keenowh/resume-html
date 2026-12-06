@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Keep the nginx base image current so the site does not rot for months
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+
+  # Keep the workflow's actions (checkout, buildx, terraform) current
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
