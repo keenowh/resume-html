@@ -1,3 +1,14 @@
+terraform {
+  required_version = ">= 1.6"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
 provider "aws" {
   access_key = var.aws_access_key
   secret_key = var.aws_secret_key
@@ -5,7 +16,7 @@ provider "aws" {
 }
 
 resource "aws_s3_bucket" "b1" {
-  bucket = "s3-resume-bucket-lab"
+  bucket = var.s3_bucket_name
 
   tags = {
     Name        = "My bucket"
@@ -29,7 +40,7 @@ resource "aws_s3_bucket_policy" "allow_public_read" {
   bucket = aws_s3_bucket.b1.id
 
   policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [
       {
         Sid       = "PublicReadGetObject"
@@ -44,9 +55,8 @@ resource "aws_s3_bucket_policy" "allow_public_read" {
   depends_on = [aws_s3_bucket_public_access_block.b1]
 }
 
-
 # Upload an object
-resource "aws_s3_bucket_object" "object" {
+resource "aws_s3_object" "object" {
   bucket = aws_s3_bucket.b1.id
   key    = "Resume.pdf"
 

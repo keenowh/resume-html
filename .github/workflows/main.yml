@@ -1,4 +1,4 @@
-name: Terraform Deploy
+name: Build and Deploy
 
 on:
   push:
@@ -6,11 +6,17 @@ on:
     tags: [ 'v*' ]  # Trigger on version tags
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  S3_BUCKET: s3-resume-bucket-lab
+
 jobs:
   docker:
     name: Build and Push Docker Image
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -18,7 +24,9 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # Only publish from a tag push; pull requests just build the image
       - name: Log in to Docker Hub
+        if: github.event_name == 'push'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
@@ -36,7 +44,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          push: true
+          push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
@@ -44,6 +52,8 @@ jobs:
     name: Terraform
     runs-on: ubuntu-latest
     needs: docker
+    # Never touch AWS from a pull request: this job can create infrastructure
+    if: github.event_name == 'push'
 
     steps:
       - name: Checkout repository
@@ -53,21 +63,14 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.6.6
-      
+
       - name: Create terraform.tfvars using secrets
         run: |
           cat > terraform.tfvars <<EOF
           aws_access_key = "${{ secrets.AWS_ACCESS_KEY }}"
           aws_secret_key = "${{ secrets.AWS_SECRET_KEY }}"
+          s3_bucket_name = "${S3_BUCKET}"
           EOF
-      
-      # - name: Use secrets as env vars
-      #   env:
-      #     AWS_ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY }}
-      #     AWS_SECRET_KEY: ${{ secrets.AWS_SECRET_KEY }}
-      #   run: |
-      #     echo $AWS_ACCESS_KEY >> terraform.tfvars
-      #     echo $AWS_SECRET_KEY >> terraform.tfvars
 
       - name: Terraform Init
         run: terraform init
@@ -81,7 +84,17 @@ jobs:
       - name: Terraform Plan with tfvars
         run: terraform plan -var-file="terraform.tfvars"
 
-      - name: Terraform Apply with tfvars (on push to main only)
+      # There is no remote backend yet, so each run starts with empty state.
+      # Adopt the existing bucket when it is not tracked, then apply.
+      - name: Import existing S3 bucket
+        run: |
+          if terraform state show aws_s3_bucket.b1 >/dev/null 2>&1; then
+            echo "Bucket already tracked in state; skipping import"
+          else
+            terraform import aws_s3_bucket.b1 "$S3_BUCKET" || echo "No existing bucket to import; apply will create it"
+          fi
+
+      - name: Terraform Apply with tfvars
         run: terraform apply -auto-approve -var-file="terraform.tfvars"
 
   # cloud-run:
@@ -89,23 +102,23 @@ jobs:
   #   runs-on: ubuntu-latest
   #   needs: docker
   #   if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-
+  #
   #   steps:
   #     - name: Checkout repository
   #       uses: actions/checkout@v4
-
+  #
   #     - name: Google Auth
   #       id: auth
   #       uses: google-github-actions/auth@v2
-  #       with: 
+  #       with:
   #         credentials_json: ${{ secrets.GCP_SA_KEY }}
-
+  #
   #     - name: Set up Cloud SDK
   #       uses: google-github-actions/setup-gcloud@v2
-
+  #
   #     - name: Configure Docker for GCR
   #       run: gcloud auth configure-docker
-
+  #
   #     - name: Deploy to Cloud Run
   #       run: |
   #         gcloud run deploy resume-html \
