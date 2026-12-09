@@ -14,9 +14,7 @@ COPY index.html /usr/share/nginx/html/index.html
 COPY css/       /usr/share/nginx/html/css/
 COPY assets/    /usr/share/nginx/html/assets/
 
-# Served as /Resume.pdf; the page's download button links to the S3 copy,
-# which is the canonical one.
-COPY Resume.pdf /usr/share/nginx/html/Resume.pdf
+# Resume.pdf is intentionally not shipped; the download button links to S3
 
 # Fail the build on a broken config instead of at container start
 RUN nginx -t

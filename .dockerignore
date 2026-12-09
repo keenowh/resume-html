@@ -22,6 +22,9 @@ README.md
 *.doc
 *.odt
 
+# Downloadable PDF is served from S3, not from the image
+Resume.pdf
+
 # CI config
 .travis.yml
 
